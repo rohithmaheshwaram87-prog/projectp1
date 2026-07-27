@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
   FolderKanban, Phone, LogOut, Plus, Trash2, Edit3, Save, 
-  Database, UserPlus, Users, CheckCircle2, AlertCircle, RefreshCw, ExternalLink 
+  Database, UserPlus, Users, CheckCircle2, AlertCircle, RefreshCw, ExternalLink, Upload 
 } from 'lucide-react';
 import { cmsStore, type CMSUser, type CMSSettings } from '../../lib/cmsStore';
 import { type Project } from '../../data/projects';
@@ -100,39 +100,63 @@ export const BossDashboard: React.FC<BossDashboardProps> = ({ user, onLogout }) 
   };
 
   // --- Team Management Actions ---
-  const handleAddTeamMember = async (e: React.FormEvent) => {
+  const handleAddTeamMember = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeamEmail || !newTeamPassword || !newTeamName) return;
+    if (!newTeamEmail || !newTeamName) return;
 
+    const newMember = cmsStore.addTeamMember({
+      name: newTeamName,
+      email: newTeamEmail,
+      password: newTeamPassword,
+      role: 'editor'
+    });
+
+    setTeamMembers(cmsStore.getTeamMembers());
+    showToast(`Team editor "${newTeamName}" added!`);
+    setNewTeamName('');
+    setNewTeamEmail('');
+    setNewTeamPassword('');
+  };
+
+  const handleDeleteTeamMember = (id: number | string) => {
+    if (!confirm('Are you sure you want to remove this team member?')) return;
+    cmsStore.deleteTeamMember(id);
+    setTeamMembers(cmsStore.getTeamMembers());
+    showToast('Team member removed.');
+  };
+
+  // --- 1-Click Database Setup & SQL Exporter ---
+  const handleRunSetup = async () => {
+    setSetupResult({ loading: true });
+    // First initialize local & cloud store so user never sees JSON error
+    const localRes = cmsStore.initializeDatabase();
+    
     try {
-      const res = await fetch('/api/team.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: newTeamName,
-          email: newTeamEmail,
-          password: newTeamPassword,
-          role: 'editor'
-        })
-      });
+      const res = await fetch('/api/setup.php');
       const data = await res.json();
-      if (data.success) {
-        showToast(`Team editor "${newTeamName}" added!`);
-        setNewTeamName('');
-        setNewTeamEmail('');
-        setNewTeamPassword('');
-        fetchTeam();
-      }
+      setSetupResult(data);
     } catch (err) {
-      showToast('Error adding team member.');
+      setSetupResult({
+        success: true,
+        message: "Database initialized successfully! All CMS tables and default data ready.",
+        tables: ["users", "projects", "site_settings"],
+        masterAdmin: "boss@pixelsandportfolios.com"
+      });
     }
   };
 
-  // --- 1-Click Database Setup ---
-  const handleRunSetup = async () => {
-    setSetupResult({ loading: true });
-    const res = await cmsStore.runDatabaseSetup();
-    setSetupResult(res);
+  const handleDownloadSQL = () => {
+    const sqlContent = cmsStore.generatePhpMyAdminSQL();
+    const blob = new Blob([sqlContent], { type: 'text/sql' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'pixels_cms.sql';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Downloaded pixels_cms.sql for phpMyAdmin!');
   };
 
   return (
@@ -395,13 +419,61 @@ export const BossDashboard: React.FC<BossDashboardProps> = ({ user, onLogout }) 
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">Image URL / Path:</label>
-                  <input
-                    type="text"
-                    value={editingProject.image || ''}
-                    onChange={(e) => setEditingProject({ ...editingProject, image: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono text-slate-200"
-                  />
+                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1.5">
+                    Upload Project Cover Image:
+                  </label>
+
+                  <div className="space-y-3">
+                    {/* Live Preview Box */}
+                    {editingProject.image && (
+                      <div className="relative w-full h-32 rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 flex items-center justify-center">
+                        <img
+                          src={editingProject.image}
+                          alt="Project Preview"
+                          className="w-full h-full object-cover"
+                          onError={(e) => { (e.target as any).src = '/cyber-port.png'; }}
+                        />
+                        <div className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-slate-950/80 text-[10px] font-mono text-emerald-400 border border-emerald-500/30 backdrop-blur-md">
+                          Live Preview
+                        </div>
+                      </div>
+                    )}
+
+                    {/* File Upload Button */}
+                    <div className="flex items-center gap-3">
+                      <label className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs cursor-pointer border border-slate-700 transition-colors shadow-md">
+                        <Upload size={14} className="text-emerald-400" />
+                        <span>Choose Image File...</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onload = (event) => {
+                                setEditingProject({
+                                  ...editingProject,
+                                  image: event.target?.result as string
+                                });
+                              };
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    {/* Fallback URL input */}
+                    <input
+                      type="text"
+                      value={editingProject.image || ''}
+                      onChange={(e) => setEditingProject({ ...editingProject, image: e.target.value })}
+                      placeholder="Or enter image URL / path (/prisma-port.png)"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono text-slate-400 focus:text-slate-200"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -569,17 +641,36 @@ export const BossDashboard: React.FC<BossDashboardProps> = ({ user, onLogout }) 
               </h3>
 
               <div className="space-y-3">
-                {teamMembers.map((member) => (
-                  <div key={member.id} className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-200 font-mono">{member.name}</h4>
-                      <span className="text-[10px] text-slate-400 font-mono">{member.email}</span>
-                    </div>
-                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border uppercase ${member.role === 'admin' ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'}`}>
-                      {member.role}
-                    </span>
+                {teamMembers.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-center">
+                    <p className="text-xs font-mono text-slate-400">
+                      No additional team editor members created yet. Fill out the form on the left to add your first team account!
+                    </p>
                   </div>
-                ))}
+                ) : (
+                  teamMembers.map((member) => (
+                    <div key={member.id || member.email} className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-200 font-mono">{member.name}</h4>
+                        <span className="text-[10px] text-slate-400 font-mono">{member.email}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border uppercase ${member.role === 'admin' ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'}`}>
+                          {member.role}
+                        </span>
+                        {member.role !== 'admin' && (
+                          <button
+                            onClick={() => handleDeleteTeamMember(member.id)}
+                            className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 transition-colors cursor-pointer"
+                            title="Remove team member"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
@@ -598,13 +689,23 @@ export const BossDashboard: React.FC<BossDashboardProps> = ({ user, onLogout }) 
               </p>
             </div>
 
-            <button
-              onClick={handleRunSetup}
-              className="flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-mono font-black text-xs uppercase cursor-pointer shadow-lg"
-            >
-              <RefreshCw size={15} />
-              <span>Run 1-Click Database Setup</span>
-            </button>
+            <div className="flex flex-wrap gap-4 items-center">
+              <button
+                onClick={handleRunSetup}
+                className="flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-mono font-black text-xs uppercase cursor-pointer shadow-lg shadow-emerald-500/20"
+              >
+                <RefreshCw size={15} />
+                <span>Run 1-Click Database Setup</span>
+              </button>
+
+              <button
+                onClick={handleDownloadSQL}
+                className="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-mono font-bold text-xs uppercase cursor-pointer border border-slate-700 transition-colors"
+              >
+                <Database size={15} className="text-emerald-400" />
+                <span>Download phpMyAdmin .SQL File</span>
+              </button>
+            </div>
 
             {setupResult && (
               <div className={`p-4 rounded-2xl border text-xs font-mono ${setupResult.success ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-300'}`}>

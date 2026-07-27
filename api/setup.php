@@ -27,11 +27,11 @@ try {
 
     // Create default master admin user if not exists
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM `users` WHERE `email` = ?");
-    $stmt->execute(['boss@pixelsandportfolios.com']);
+    $stmt->execute(['boss2006@email.com']);
     if ($stmt->fetchColumn() == 0) {
-        $master_pass_hash = password_hash('boss2026', PASSWORD_BCRYPT);
+        $master_pass_hash = password_hash('8333035340', PASSWORD_BCRYPT);
         $insert_user = $pdo->prepare("INSERT INTO `users` (`email`, `password`, `name`, `role`) VALUES (?, ?, ?, ?)");
-        $insert_user->execute(['boss@pixelsandportfolios.com', $master_pass_hash, 'Master Boss Admin', 'admin']);
+        $insert_user->execute(['boss2006@email.com', $master_pass_hash, 'Master Boss Admin', 'admin']);
     }
 
     // 4. Create Projects Table

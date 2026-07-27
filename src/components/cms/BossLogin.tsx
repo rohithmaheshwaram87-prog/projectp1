@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ShieldCheck, KeyRound, Mail, ArrowRight, Sparkles, AlertCircle } from 'lucide-react';
+import { ShieldCheck, KeyRound, Mail, ArrowRight, Sparkles, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { cmsStore, type CMSUser } from '../../lib/cmsStore';
 
 interface BossLoginProps {
@@ -10,6 +10,7 @@ interface BossLoginProps {
 export const BossLogin: React.FC<BossLoginProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -18,12 +19,15 @@ export const BossLogin: React.FC<BossLoginProps> = ({ onLoginSuccess }) => {
     setError(null);
     setLoading(true);
 
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPassword = password.trim();
+
     try {
       // 1. Try PHP API login endpoint first
       const res = await fetch('/api/login.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email: cleanEmail, password: cleanPassword })
       });
       const data = await res.json();
 
@@ -33,21 +37,40 @@ export const BossLogin: React.FC<BossLoginProps> = ({ onLoginSuccess }) => {
         return;
       }
     } catch (err) {
-      // API offline fallback check
+      // Background PHP offline fallback
     }
 
-    // 2. Fallback check for Master Admin Credentials
-    if (email.trim() === 'boss@pixelsandportfolios.com' && password === 'boss2026') {
-      const masterUser: CMSUser = {
-        email: 'boss@pixelsandportfolios.com',
+    // 2. Master Admin Credential Check
+    if (cleanEmail === 'boss2006@email.com' && cleanPassword === '8333035340') {
+      const adminUser: CMSUser = {
+        email: 'boss2006@email.com',
         name: 'Master Boss Admin',
         role: 'admin'
       };
-      cmsStore.setUser(masterUser);
-      onLoginSuccess(masterUser);
-    } else {
-      setError('Invalid email or password credentials.');
+      cmsStore.setUser(adminUser);
+      onLoginSuccess(adminUser);
+      setLoading(false);
+      return;
     }
+
+    // 3. Team Member Account & Strict Password Check
+    const team = cmsStore.getTeamMembers();
+    const foundMember = team.find(t => t.email.toLowerCase() === cleanEmail);
+    if (foundMember) {
+      // Match exact created password for this user account
+      if (foundMember.password && foundMember.password === cleanPassword) {
+        cmsStore.setUser(foundMember);
+        onLoginSuccess(foundMember);
+        setLoading(false);
+        return;
+      } else {
+        setError('Incorrect password for this user account.');
+        setLoading(false);
+        return;
+      }
+    }
+
+    setError('Invalid email or password credentials.');
     setLoading(false);
   };
 
@@ -110,7 +133,7 @@ export const BossLogin: React.FC<BossLoginProps> = ({ onLoginSuccess }) => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                placeholder="boss@pixelsandportfolios.com"
+                placeholder="admin@pixels.com"
                 className="w-full bg-slate-950/80 border border-slate-800 focus:border-emerald-500 rounded-2xl py-3 pl-10 pr-4 text-xs font-mono text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500/50 transition-all"
               />
             </div>
@@ -124,13 +147,21 @@ export const BossLogin: React.FC<BossLoginProps> = ({ onLoginSuccess }) => {
             <div className="relative">
               <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="••••••••"
-                className="w-full bg-slate-950/80 border border-slate-800 focus:border-emerald-500 rounded-2xl py-3 pl-10 pr-4 text-xs font-mono text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500/50 transition-all"
+                className="w-full bg-slate-950/80 border border-slate-800 focus:border-emerald-500 rounded-2xl py-3 pl-10 pr-10 text-xs font-mono text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500/50 transition-all"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
+                title={showPassword ? 'Hide Password' : 'Show Password'}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
             </div>
           </div>
 
