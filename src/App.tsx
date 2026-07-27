@@ -37,8 +37,15 @@ function App() {
     };
   }, []);
 
-  // Unlisted Secret CMS Route: /boss
-  if (currentPath === '/boss') {
+  // Unlisted Secret CMS Route: /boss, #boss, or ?boss
+  const isBossRoute = 
+    window.location.pathname === '/boss' || 
+    window.location.pathname.endsWith('/boss') ||
+    window.location.hash === '#boss' || 
+    window.location.hash === '#/boss' ||
+    window.location.search.includes('boss');
+
+  if (isBossRoute) {
     return <BossPortal />;
   }
 
