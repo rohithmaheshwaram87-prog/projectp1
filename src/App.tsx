@@ -10,7 +10,6 @@ import { Process } from './components/Process';
 import { Pricing } from './components/Pricing';
 import { Contact } from './components/Contact';
 import { Footer } from './components/Footer';
-import { CustomCursor } from './components/CustomCursor';
 import { ProjectModal } from './components/ProjectModal';
 import { type Project } from './data/projects';
 import { AnimatedGradient } from '@/components/ui/animated-gradient-with-svg';
@@ -68,9 +67,6 @@ function App() {
           blur="heavy" 
         />
       </div>
-
-      {/* Dynamic Cursor spotlight overlay */}
-      <CustomCursor />
 
       {/* Header Navigation HUD */}
       <Navigation

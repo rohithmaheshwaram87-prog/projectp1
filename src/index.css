@@ -71,11 +71,6 @@
     color: var(--color-studio-dark);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    cursor: none; /* Custom interactive cursor will hide the default cursor */
-  }
-
-  a, button, [role="button"], input, select, textarea {
-    cursor: none !important;
   }
 }
 
