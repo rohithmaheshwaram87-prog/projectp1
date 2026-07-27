@@ -14,9 +14,33 @@ import { ProjectModal } from './components/ProjectModal';
 import { type Project } from './data/projects';
 import { AnimatedGradient } from '@/components/ui/animated-gradient-with-svg';
 import { WhatsAppFloat } from './components/WhatsAppFloat';
+import { BossPortal } from './components/cms/BossPortal';
+import { cmsStore } from './lib/cmsStore';
 
 function App() {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [currentPath, setCurrentPath] = useState(window.location.pathname);
+  const [cmsSettings, setCmsSettings] = useState(cmsStore.getSettings());
+
+  // Listen to path changes and cmsStore updates
+  useEffect(() => {
+    const handlePopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener('popstate', handlePopState);
+
+    const unsubscribe = cmsStore.subscribe(() => {
+      setCmsSettings(cmsStore.getSettings());
+    });
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      unsubscribe();
+    };
+  }, []);
+
+  // Unlisted Secret CMS Route: /boss
+  if (currentPath === '/boss') {
+    return <BossPortal />;
+  }
 
   // Initialize Lenis Smooth Scroll on Mount
   useEffect(() => {

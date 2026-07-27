@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useSpring } from 'framer-motion';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import { projects, type Project } from '../data/projects';
+import { type Project } from '../data/projects';
+import { cmsStore } from '../lib/cmsStore';
 import { cn } from "@/lib/utils";
 
 interface DynamicHelixShowcaseProps {
@@ -16,31 +17,41 @@ const PROJECT_THEMES = [
 ];
 
 export const DynamicHelixShowcase: React.FC<DynamicHelixShowcaseProps> = ({ onSelectProject }) => {
+  const [projectList, setProjectList] = useState<Project[]>(cmsStore.getProjects());
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
-  
-  const activeProject = projects[activeProjectIndex];
+
+  useEffect(() => {
+    const unsubscribe = cmsStore.subscribe(() => {
+      setProjectList(cmsStore.getProjects());
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  const activeProject = projectList[activeProjectIndex % (projectList.length || 1)] || projectList[0];
   const activeTheme = PROJECT_THEMES[activeProjectIndex % PROJECT_THEMES.length];
 
   useEffect(() => {
-    if (!isAutoPlaying) return;
+    if (!isAutoPlaying || projectList.length === 0) return;
     const interval = setInterval(() => {
-      setActiveProjectIndex((prev) => (prev + 1) % projects.length);
+      setActiveProjectIndex((prev) => (prev + 1) % projectList.length);
     }, 5000);
     return () => clearInterval(interval);
-  }, [isAutoPlaying]);
+  }, [isAutoPlaying, projectList.length]);
 
   const handleNext = () => {
-    setActiveProjectIndex((prev) => (prev + 1) % projects.length);
+    setActiveProjectIndex((prev) => (prev + 1) % (projectList.length || 1));
     setIsAutoPlaying(false);
   };
 
   const handlePrev = () => {
-    setActiveProjectIndex((prev) => (prev - 1 + projects.length) % projects.length);
+    setActiveProjectIndex((prev) => (prev - 1 + (projectList.length || 1)) % (projectList.length || 1));
     setIsAutoPlaying(false);
   };
 
-  const progressPercent = Math.round(((activeProjectIndex + 1) / projects.length) * 100);
+  const progressPercent = Math.round(((activeProjectIndex + 1) / (projectList.length || 1)) * 100);
 
   return (
     <section id="work" className="py-24 md:py-36 bg-background relative overflow-hidden flex flex-col justify-center">
@@ -52,7 +63,7 @@ export const DynamicHelixShowcase: React.FC<DynamicHelixShowcaseProps> = ({ onSe
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 1 }}
-          className={cn("absolute inset-0 bg-gradient-to-br pointer-events-none z-0", activeTheme.bgGradient)}
+          className={cn("absolute inset-0 bg-gradient-to-br pointer-events-none z-0", activeTheme?.bgGradient)}
         />
       </AnimatePresence>
       
@@ -80,7 +91,7 @@ export const DynamicHelixShowcase: React.FC<DynamicHelixShowcaseProps> = ({ onSe
             </motion.h2>
             <div className="text-right font-mono text-xs text-muted-foreground flex-col gap-1 hidden md:flex">
               <span>DYNAMIC SHOWCASE SLIDER</span>
-              <span className="font-bold">INDEX: 0{activeProjectIndex + 1} / 0{projects.length} • {progressPercent}%</span>
+              <span className="font-bold">INDEX: 0{activeProjectIndex + 1} / 0{projectList.length} • {progressPercent}%</span>
             </div>
           </div>
         </div>
@@ -88,7 +99,7 @@ export const DynamicHelixShowcase: React.FC<DynamicHelixShowcaseProps> = ({ onSe
         {/* HUD Interactive Tabs Navigation & Controls */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-foreground/10 pb-6 mb-16 gap-6">
           <div className="flex flex-wrap justify-start gap-4 sm:gap-6 md:gap-8">
-            {projects.map((project, idx) => {
+            {projectList.map((project, idx) => {
               const isSelected = idx === activeProjectIndex;
               const theme = PROJECT_THEMES[idx % PROJECT_THEMES.length];
               return (
